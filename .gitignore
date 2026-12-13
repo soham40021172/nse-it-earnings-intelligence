@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.env
+.venv/
+venv/
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/it_peer_snapshot_*.csv
+.pytest_cache/

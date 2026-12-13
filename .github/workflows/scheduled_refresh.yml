@@ -1,0 +1,51 @@
+name: Scheduled IT Earnings Pipeline
+
+on:
+  schedule:
+    # Runs every Monday at 02:30 UTC (08:00 IST)
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      period_type:
+        description: "Statement period type (annual or quarterly)"
+        required: false
+        default: "quarterly"
+        type: choice
+        options:
+          - annual
+          - quarterly
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install package and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest yfinance pandas numpy loguru pyyaml sqlalchemy psycopg2-binary pydantic python-dotenv typer streamlit
+
+      - name: Run unit tests
+        run: pytest -q
+
+      - name: Execute earnings pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          PERIOD_TYPE="${{ inputs.period_type || 'quarterly' }}"
+          python -m it_earnings.cli run-all --period-type "$PERIOD_TYPE"
+
+      - name: Upload generated digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: it-earnings-digests-${{ github.run_id }}
+          path: data/processed/*
+          if-no-files-found: ignore

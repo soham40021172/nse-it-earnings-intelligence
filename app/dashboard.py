@@ -150,18 +150,31 @@ def load_earnings_data(period_type: str) -> tuple[pd.DataFrame, str]:
 
 @st.cache_data(ttl=120, show_spinner=False)
 def load_valuation_join_data(period_type: str) -> pd.DataFrame:
-    """Join statement ratios with market_snapshots when PostgreSQL is reachable."""
+    """Join statement ratios with the latest market_snapshots row per company."""
     query = f"""
+        WITH latest_snapshots AS (
+            SELECT DISTINCT ON (company_id)
+                company_id,
+                as_of_date,
+                current_price,
+                market_cap_cr,
+                trailing_pe,
+                dividend_yield_pct,
+                source AS snapshot_source
+            FROM market_snapshots
+            ORDER BY company_id, as_of_date DESC, snapshot_id DESC
+        )
         SELECT
             r.*,
+            m.as_of_date,
+            m.current_price,
             m.market_cap_cr,
-            m.pe_ratio,
-            m.ps_ratio,
+            m.trailing_pe,
             m.dividend_yield_pct,
-            m.snapshot_date
+            m.snapshot_source
         FROM v_it_earnings_ratios r
-        LEFT JOIN market_snapshots m
-            ON r.symbol = m.symbol
+        LEFT JOIN latest_snapshots m
+            ON r.company_id = m.company_id
         WHERE r.period_type = '{period_type}'
         ORDER BY r.symbol, r.period_end DESC
     """
